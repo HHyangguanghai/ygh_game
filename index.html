@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>大屏互动 · 数钱抽奖游戏</title>
+  <!-- 引入微信 JS-SDK -->
+  <script src="https://res.wx.qq.com/open/js/jweixin-1.6.0.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    body {
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #0a0e27;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .big-screen {
+      width: 100%;
+      max-width: 900px;
+      min-height: 600px;
+      background: linear-gradient(135deg, #1a1040 0%, #0d0a2e 50%, #150830 100%);
+      border-radius: 50px;
+      padding: 35px 30px;
+      box-shadow: 0 30px 60px rgba(0,0,0,0.6), 0 0 0 3px rgba(255,200,50,0.4), inset 0 0 40px rgba(120,100,255,0.1);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* 背景装饰粒子 */
+    .big-screen::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(circle at 30% 30%, rgba(255,200,0,0.08) 0%, transparent 40%),
+                  radial-gradient(circle at 70% 60%, rgba(255,100,150,0.06) 0%, transparent 40%);
+      pointer-events: none;
+    }
+
+    .overlay {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    h1 {
+      font-size: 3.5rem;
+      font-weight: 900;
+      background: linear-gradient(to bottom, #ffe680, #ffb800);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      filter: drop-shadow(0 4px 8px rgba(255,180,0,0.5));
+      letter-spacing: 6px;
+      margin-bottom: 10px;
+    }
+
+    .subtitle {
+      color: #b8b8e0;
+      font-size: 1.1rem;
+      margin-bottom: 25px;
+      letter-spacing: 3px;
+    }
+
+    /* 用户信息卡片 */
+    .user-card {
+      background: rgba(0,0,0,0.45);
+      backdrop-filter: blur(20px);
+      border-radius: 50px;
+      padding: 12px 30px;
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      border: 1px solid rgba(255,200,100,0.4);
+      margin-bottom: 30px;
+      min-width: 220px;
+      justify-content: center;
+    }
+
+    .avatar {
+      width: 55px;
+      height: 55px;
+      border-radius: 50%;
+      border: 3px solid #ffcc66;
+      object-fit: cover;
+      background: #333;
+    }
+
+    .nickname {
+      color: #fff;
+      font-size: 1.4rem;
+      font-weight: bold;
+      letter-spacing: 1px;
+    }
+
+    /* 游戏切换按钮 */
+    .tab-buttons {
+      display: flex;
+      gap: 15px;
+      margin-bottom: 25px;
+    }
+
+    .tab-btn {
+      padding: 12px 30px;
+      border-radius: 40px;
+      border: 2px solid rgba(255,200,80,0.5);
+      background: rgba(0,0,0,0.4);
+      color: #ffdd88;
+      font-size: 1.1rem;
+      font-weight: bold;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      transition: all 0.3s;
+      letter-spacing: 2px;
+    }
+
+    .tab-btn.active {
+      background: #ffb800;
+      color: #1a0a20;
+      border-color: #ffb800;
+      box-shadow: 0 0 30px rgba(255,180,0,0.5);
+    }
+
+    /* 抽奖区域 */
+    .lottery-area {
+      text-align: center;
+      width: 100%;
+    }
+
+    .rolling-display {
+      font-size: 3rem;
+      font-weight: 900;
+      color: #ffe680;
+      background: rgba(0,0,0,0.5);
+      padding: 20px;
+      border-radius: 30px;
+      margin: 20px 0;
+      min-height: 100px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      letter-spacing: 4px;
+      border: 2px dashed rgba(255,200,100,0.4);
+    }
+
+    .winner-text {
+      font-size: 1.5rem;
+      color: #ffaa00;
+      margin-top: 15px;
+      font-weight: bold;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 15px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .action-btn {
+      padding: 14px 35px;
+      border-radius: 50px;
+      border: none;
+      font-size: 1.2rem;
+      font-weight: bold;
+      cursor: pointer;
+      letter-spacing: 2px;
+      transition: all 0.3s;
+    }
+
+    .btn-start {
+      background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+      color: white;
+      box-shadow: 0 8px 25px rgba(255,80,50,0.4);
+    }
+
+    .btn-stop {
+      background: linear-gradient(135deg, #feca57, #ff9f43);
+      color: #1a0a20;
+      box-shadow: 0 8px 25px rgba(255,160,0,0.4);
+    }
+
+    .action-btn:active {
+      transform: scale(0.95);
+    }
+
+    .action-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* 数钱区域 */
+    .money-area {
+      text-align: center;
+      width: 100%;
+      display: none;
+    }
+
+    .money-display {
+      font-size: 4rem;
+      font-weight: 900;
+      color: #ffe680;
+      background: rgba(0,0,0,0.5);
+      padding: 25px;
+      border-radius: 30px;
+      margin: 20px 0;
+      letter-spacing: 2px;
+      border: 2px dashed rgba(255,200,100,0.4);
+    }
+
+    .countdown {
+      font-size: 2rem;
+      color: #ff6b6b;
+      font-weight: bold;
+    }
+
+    .btn-count {
+      background: linear-gradient(135deg, #feca57, #ff9f43);
+      color: #1a0a20;
+      padding: 20px 50px;
+      font-size: 1.5rem;
+      box-shadow: 0 10px 30px rgba(255,160,0,0.5);
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    .upload-area {
+      margin-top: 25px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .upload-btn {
+      padding: 10px 22px;
+      background: rgba(255,255,255,0.1);
+      color: #ccc;
+      border: 1px solid rgba(255,255,255,0.3);
+      border-radius: 30px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      letter-spacing: 1px;
+      transition: all 0.3s;
+    }
+
+    .upload-btn:hover {
+      background: rgba(255,255,255,0.2);
+      color: #fff;
+    }
+
+    #bgFileInput { display: none; }
+
+    .hidden { display: none !important; }
+
+    .tip {
+      color: #888;
+      font-size: 0.8rem;
+      margin-top: 15px;
+      text-align: center;
+    }
+
+    @media (max-width: 600px) {
+      h1 { font-size: 2.5rem; }
+      .rolling-display { font-size: 2rem; }
+      .money-display { font-size: 3rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="big-screen" id="bigScreen">
+    <div class="overlay">
+      <h1>🎊 年 会 狂 欢</h1>
+      <p class="subtitle">✨ 微信扫码 · 大屏互动 ✨</p>
+
+      <!-- 用户信息 -->
+      <div class="user-card" id="userCard">
+        <img class="avatar" id="userAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='55' height='55'%3E%3Ccircle fill='%23555' cx='27' cy='27' r='27'/%3E%3C/svg%3E" alt="头像">
+        <span class="nickname" id="userNickname">等待扫码...</span>
+      </div>
+
+      <!-- 切换按钮 -->
+      <div class="tab-buttons">
+        <button class="tab-btn active" id="tabLottery">🎰 抽奖</button>
+        <button class="tab-btn" id="tabMoney">💵 数钱</button>
+      </div>
+
+      <!-- 抽奖面板 -->
+      <div class="lottery-area" id="lotteryPanel">
+        <div class="rolling-display" id="rollingName">准备抽奖</div>
+        <div class="btn-group">
+          <button class="action-btn btn-start" id="btnStart">▶ 开始滚动</button>
+          <button class="action-btn btn-stop" id="btnStop" disabled>⏹ 停止</button>
+        </div>
+        <p class="winner-text">🏆 中奖者：<span id="winnerName">---</span></p>
+      </div>
+
+      <!-- 数钱面板 -->
+      <div class="money-area" id="moneyPanel">
+        <div class="money-display" id="moneyAmount">0 元</div>
+        <p class="countdown">⏱ 剩余：<span id="countdownTimer">30</span> 秒</p>
+        <button class="action-btn btn-count" id="btnCount">👆 疯狂点击</button>
+        <p style="color:#aaa; margin-top:10px;">点击次数越多，钱越多！</p>
+      </div>
+
+      <!-- 上传背景 -->
+      <div class="upload-area">
+        <button class="upload-btn" id="uploadBgBtn">🖼️ 上传背景图</button>
+        <input type="file" id="bgFileInput" accept="image/*">
+        <button class="upload-btn" id="resetBgBtn">🔄 恢复默认</button>
+      </div>
+
+      <p class="tip" id="loginTip">👆 点击上方头像区域可授权登录</p>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      // ========== 状态管理 ==========
+      const state = {
+        user: { avatar: '', nickname: '' },
+        participants: ['张经理', '李总监', '王主管', '赵组长', '陈专员', '刘助理', '周秘书', '吴会计'],
+        lotteryRunning: false,
+        lotteryTimer: null,
+        moneyCount: 0,
+        moneyActive: false,
+        countdown: 30,
+        countdownTimer: null,
+        wxReady: false
+      };
+
+      // DOM 元素
+      const els = {
+        bigScreen: document.getElementById('bigScreen'),
+        avatar: document.getElementById('userAvatar'),
+        nickname: document.getElementById('userNickname'),
+        rollingName: document.getElementById('rollingName'),
+        winnerName: document.getElementById('winnerName'),
+        moneyAmount: document.getElementById('moneyAmount'),
+        countdownTimer: document.getElementById('countdownTimer'),
+        btnStart: document.getElementById('btnStart'),
+        btnStop: document.getElementById('btnStop'),
+        btnCount: document.getElementById('btnCount'),
+        lotteryPanel: document.getElementById('lotteryPanel'),
+        moneyPanel: document.getElementById('moneyPanel'),
+        tabLottery: document.getElementById('tabLottery'),
+        tabMoney: document.getElementById('tabMoney'),
+        bgFileInput: document.getElementById('bgFileInput'),
+        loginTip: document.getElementById('loginTip')
+      };
+
+      // ========== 微信 JS-SDK 初始化 ==========
+      function initWxConfig() {
+        // ⚠️ 这里需要后端签名，临时用固定值演示
+        // 实际使用时，你需要一个简单的后端接口返回签名
+        // 或者使用 Authing / 腾讯云函数 等方案
+        
+        const wxConfigData = {
+          debug: false,
+          appId: '你的AppID',        // ← 改成你的
+          timestamp: Date.now(),
+          nonceStr: Math.random().toString(36).substr(2),
+          signature: '需要后端生成',  // ← 需要后端生成
+          jsApiList: ['getUserInfo', 'scanQRCode']
+        };
+
+        wx.config(wxConfigData);
+
+        wx.ready(function() {
+          state.wxReady = true;
+          console.log('微信 JS-SDK 就绪');
+          els.loginTip.textContent = '✅ 已就绪，点击头像区域登录';
+        });
+
+        wx.error(function(err) {
+          console.error('微信 JS-SDK 错误:', err);
+          els.loginTip.textContent = '⚠️ 签名验证失败，请检查配置';
+        });
+      }
+
+      // 获取用户信息
+      function getUserInfo() {
+        if (!state.wxReady) {
+          alert('微信 SDK 尚未就绪，请稍候再试');
+          return;
+        }
+
+        wx.getUserInfo({
+          success: function(res) {
+            state.user.avatar = res.userInfo.headImgUrl;
+            state.user.nickname = res.userInfo.nickname;
+            updateUserUI();
+            els.loginTip.textContent = '✅ 已登录：' + state.user.nickname;
+          },
+          fail: function(err) {
+            console.error('获取用户信息失败:', err);
+            alert('授权失败，请在微信内打开此页面');
+          }
+        });
+      }
+
+      function updateUserUI() {
+        if (state.user.avatar) {
+          els.avatar.src = state.user.avatar;
+        }
+        if (state.user.nickname) {
+          els.nickname.textContent = state.user.nickname;
+        }
+      }
+
+      // ========== 抽奖逻辑 ==========
+      function startLottery() {
+        if (state.lotteryRunning) return;
+        state.lotteryRunning = true;
+        els.btnStart.disabled = true;
+        els.btnStop.disabled = false;
+        
+        state.lotteryTimer = setInterval(() => {
+          const idx = Math.floor(Math.random() * state.participants.length);
+          els.rollingName.textContent = state.participants[idx];
+        }, 80);
+      }
+
+      function stopLottery() {
+        if (!state.lotteryRunning) return;
+        clearInterval(state.lotteryTimer);
+        state.lotteryRunning = false;
+        els.btnStart.disabled = false;
+        els.btnStop.disabled = true;
+        
+        const winner = els.rollingName.textContent;
+        els.winnerName.textContent = winner;
+        
+        if (winner !== '准备抽奖') {
+          // 大屏飘字效果
+          showWinnerEffect(winner);
+        }
+      }
+
+      function showWinnerEffect(name) {
+        const effect = document.createElement('div');
+        effect.textContent = '🎉 ' + name + ' 🎉';
+        effect.style.cssText = `
+          position: fixed; top: 20%; left: 50%; transform: translate(-50%, -50%);
+          font-size: 4rem; font-weight: 900; color: #ffd700;
+          text-shadow: 0 0 30px #ffb800, 0 0 60px #ff8800;
+          z-index: 9999; pointer-events: none;
+          animation: fadeInOut 2s forwards;
+        `;
+        document.body.appendChild(effect);
+        setTimeout(() => effect.remove(), 2000);
+        
+        // 添加动画样式
+        if (!document.getElementById('winnerStyle')) {
+          const style = document.createElement('style');
+          style.id = 'winnerStyle';
+          style.textContent = `
+            @keyframes fadeInOut {
+              0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+              30% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+              70% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+              100% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+            }
+          `;
+          document.head.appendChild(style);
+        }
+      }
+
+      // ========== 数钱逻辑 ==========
+      function startMoneyGame() {
+        if (state.moneyActive) return;
+        state.moneyActive = true;
+        state.moneyCount = 0;
+        state.countdown = 30;
+        els.moneyAmount.textContent = '0 元';
+        els.countdownTimer.textContent = '30';
+        els.btnCount.disabled = false;
+        
+        state.countdownTimer = setInterval(() => {
+          state.countdown--;
+          els.countdownTimer.textContent = state.countdown;
+          if (state.countdown <= 0) endMoneyGame();
+        }, 1000);
+      }
+
+      function countMoney() {
+        if (!state.moneyActive) return;
+        state.moneyCount += Math.floor(Math.random() * 15) + 5;
+        els.moneyAmount.textContent = state.moneyCount + ' 元';
+        
+        // 点击动画
+        els.btnCount.style.transform = 'scale(0.9)';
+        setTimeout(() => { els.btnCount.style.transform = 'scale(1)'; }, 100);
+      }
+
+      function endMoneyGame() {
+        state.moneyActive = false;
+        clearInterval(state.countdownTimer);
+        els.btnCount.disabled = true;
+        els.countdownTimer.textContent = '0';
+        alert('⏰ 时间到！你一共数了 ' + state.moneyCount + ' 元 💰');
+      }
+
+      // ========== 面板切换 ==========
+      function switchToLottery() {
+        els.lotteryPanel.style.display = 'block';
+        els.moneyPanel.style.display = 'none';
+        els.tabLottery.classList.add('active');
+        els.tabMoney.classList.remove('active');
+        if (state.moneyActive) endMoneyGame();
+      }
+
+      function switchToMoney() {
+        els.lotteryPanel.style.display = 'none';
+        els.moneyPanel.style.display = 'block';
+        els.tabMoney.classList.add('active');
+        els.tabLottery.classList.remove('active');
+        if (state.lotteryRunning) stopLottery();
+        startMoneyGame();
+      }
+
+      // ========== 背景上传 ==========
+      function handleBgUpload(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          els.bigScreen.style.backgroundImage = `url(${e.target.result})`;
+          els.bigScreen.style.backgroundSize = 'cover';
+          els.bigScreen.style.backgroundPosition = 'center';
+          localStorage.setItem('customBg', e.target.result);
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function resetBg() {
+        els.bigScreen.style.backgroundImage = '';
+        els.bigScreen.style.background = "linear-gradient(135deg, #1a1040 0%, #0d0a2e 50%, #150830 100%)";
+        localStorage.removeItem('customBg');
+      }
+
+      function loadSavedBg() {
+        const saved = localStorage.getItem('customBg');
+        if (saved) {
+          els.bigScreen.style.backgroundImage = `url(${saved})`;
+          els.bigScreen.style.backgroundSize = 'cover';
+          els.bigScreen.style.backgroundPosition = 'center';
+        }
+      }
+
+      // ========== 事件绑定 ==========
+      els.btnStart.addEventListener('click', startLottery);
+      els.btnStop.addEventListener('click', stopLottery);
+      els.btnCount.addEventListener('click', countMoney);
+      els.tabLottery.addEventListener('click', switchToLottery);
+      els.tabMoney.addEventListener('click', switchToMoney);
+      
+      document.getElementById('userCard').addEventListener('click', getUserInfo);
+      
+      document.getElementById('uploadBgBtn').addEventListener('click', () => {
+        els.bgFileInput.click();
+      });
+      
+      els.bgFileInput.addEventListener('change', (e) => {
+        if (e.target.files[0]) handleBgUpload(e.target.files[0]);
+      });
+      
+      document.getElementById('resetBgBtn').addEventListener('click', resetBg);
+
+      // ========== 初始化 ==========
+      loadSavedBg();
+      
+      // 尝试初始化微信 SDK
+      initWxConfig();
+      
+      // 如果没有微信环境，提供备用方案
+      if (!navigator.userAgent.includes('MicroMessenger')) {
+        els.loginTip.textContent = '💡 请在微信中打开此页面以获取头像昵称';
+        // 允许手动输入昵称
+        els.nickname.style.cursor = 'pointer';
+        els.nickname.addEventListener('click', function() {
+          const name = prompt('请输入您的昵称（非微信环境备用）：');
+          if (name) {
+            state.user.nickname = name;
+            updateUserUI();
+          }
+        });
+      }
+
+      // 清理定时器
+      window.addEventListener('beforeunload', () => {
+        if (state.lotteryTimer) clearInterval(state.lotteryTimer);
+        if (state.countdownTimer) clearInterval(state.countdownTimer);
+      });
+
+      console.log('🎉 大屏互动游戏已就绪');
+      console.log('📱 微信内打开可获取真实头像昵称');
+      console.log('⚠️ 需要配置微信公众号 JS 安全域名');
+    })();
+  </script>
+</body>
+</html>
